@@ -112,25 +112,54 @@ You can reuse the same virtual environment for all Python servers—install the 
 
 To add these apps to ChatGPT, enable [developer mode](https://platform.openai.com/docs/guides/developer-mode), and add your apps in Settings > Connectors.
 
-To add your local server without deploying it, you can use a tool like [ngrok](https://ngrok.com/) to expose your local server to the internet.
+### Testing with ngrok (local development)
 
-For example, once your mcp servers are running, you can run:
+To test your local server with ChatGPT without deploying it, you can use a tool like [ngrok](https://ngrok.com/) to expose your local server to the internet.
+
+**Important:** When testing locally, the MCP server serves both the MCP protocol endpoints AND the static widget assets (JS/CSS files). You need to set the `BASE_URL` environment variable to your ngrok URL before building, so the widget HTML references the correct asset URLs.
+
+Follow these steps:
+
+1. **Start ngrok first** to get your public URL:
 
 ```bash
 ngrok http 8000
 ```
 
-You will get a public URL that you can use to add your local server to ChatGPT in Settings > Connectors.
+You'll get a public URL like `https://abc123.ngrok-free.app`
 
-For example: `https://<custom_endpoint>.ngrok-free.app/mcp`
+2. **Build the widgets with your ngrok URL as BASE_URL:**
 
-Once you add a connector, you can use it in ChatGPT conversations.
+```bash
+BASE_URL=https://abc123.ngrok-free.app pnpm run build
+```
 
-You can add your app to the conversation context by selecting it in the "More" options.
+This ensures the generated HTML files reference assets from your ngrok URL instead of `http://localhost:4444`.
+
+3. **Start your MCP server** (which now serves both MCP endpoints and static assets):
+
+```bash
+# For Node server
+cd pizzaz_server_node
+pnpm start
+
+# For Python server
+uvicorn pizzaz_server_python.main:app --port 8000
+```
+
+4. **Add the connector to ChatGPT:**
+
+Go to Settings > Connectors and add: `https://abc123.ngrok-free.app/mcp`
+
+5. **Test in ChatGPT:**
+
+Add your app to the conversation context by selecting it in the "More" options.
 
 ![more-chatgpt](https://github.com/user-attachments/assets/26852b36-7f9e-4f48-a515-aebd87173399)
 
 You can then invoke tools by asking something related. For example, for the Pizzaz app, you can ask "What are the best pizzas in town?".
+
+**Note:** If you restart ngrok and get a new URL, you'll need to rebuild with the new BASE_URL and restart your MCP server.
 
 ## Next steps
 

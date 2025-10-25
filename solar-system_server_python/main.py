@@ -316,6 +316,51 @@ try:
 except Exception:  # pragma: no cover - middleware is optional
     pass
 
+# Serve static assets from the assets directory
+# This middleware serves static files for GET requests that don't match MCP routes
+try:
+    from starlette.requests import Request
+    from starlette.responses import FileResponse, Response
+    from starlette.middleware.base import BaseHTTPMiddleware
+    import mimetypes
+
+    class StaticFileMiddleware(BaseHTTPMiddleware):
+        async def dispatch(self, request: Request, call_next):
+            response = await call_next(request)
+
+            # If the response is 404 and it's a GET request, try to serve from assets
+            if response.status_code == 404 and request.method == "GET":
+                # Remove leading slash and prevent directory traversal
+                file_path = request.url.path.lstrip("/")
+                if file_path and ".." not in file_path:
+                    asset_path = ASSETS_DIR / file_path
+
+                    # Check if file exists and is within ASSETS_DIR
+                    try:
+                        if asset_path.is_file() and asset_path.resolve().is_relative_to(ASSETS_DIR.resolve()):
+                            # Determine content type
+                            content_type, _ = mimetypes.guess_type(str(asset_path))
+                            if content_type is None:
+                                content_type = "application/octet-stream"
+
+                            return FileResponse(
+                                asset_path,
+                                media_type=content_type,
+                                headers={
+                                    "Cache-Control": "public, max-age=31536000, immutable",
+                                    "Access-Control-Allow-Origin": "*",
+                                }
+                            )
+                    except (ValueError, OSError):
+                        pass
+
+            return response
+
+    app.add_middleware(StaticFileMiddleware)
+except Exception as e:  # pragma: no cover - middleware is optional
+    print(f"Warning: Could not add static file middleware: {e}")
+    print(f"Static assets directory: {ASSETS_DIR}")
+
 
 if __name__ == "__main__":
     import uvicorn

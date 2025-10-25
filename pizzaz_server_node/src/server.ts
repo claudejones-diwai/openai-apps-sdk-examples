@@ -367,6 +367,54 @@ const httpServer = createServer(
       return;
     }
 
+    // Serve static assets from the assets directory
+    if (req.method === "GET") {
+      // Remove leading slash and sanitize path
+      const filePath = url.pathname.slice(1);
+
+      // Only serve files from assets directory, prevent directory traversal
+      if (filePath && !filePath.includes("..") && !filePath.startsWith("/")) {
+        const assetPath = path.join(ASSETS_DIR, filePath);
+
+        // Check if file exists and is within ASSETS_DIR
+        if (
+          assetPath.startsWith(ASSETS_DIR) &&
+          fs.existsSync(assetPath) &&
+          fs.statSync(assetPath).isFile()
+        ) {
+          // Determine content type
+          const ext = path.extname(assetPath).toLowerCase();
+          const contentTypeMap: Record<string, string> = {
+            ".html": "text/html",
+            ".js": "application/javascript",
+            ".css": "text/css",
+            ".json": "application/json",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".gif": "image/gif",
+            ".svg": "image/svg+xml",
+          };
+          const contentType = contentTypeMap[ext] || "application/octet-stream";
+
+          try {
+            const fileContent = fs.readFileSync(assetPath);
+            res.writeHead(200, {
+              "Content-Type": contentType,
+              "Access-Control-Allow-Origin": "*",
+              "Cache-Control": "public, max-age=31536000, immutable",
+            });
+            res.end(fileContent);
+            return;
+          } catch (error) {
+            console.error(`Error serving asset ${assetPath}:`, error);
+            res.writeHead(500).end("Internal Server Error");
+            return;
+          }
+        }
+      }
+    }
+
     res.writeHead(404).end("Not Found");
   }
 );
@@ -382,4 +430,6 @@ httpServer.listen(port, () => {
   console.log(
     `  Message post endpoint: POST http://localhost:${port}${postPath}?sessionId=...`
   );
+  console.log(`  Static assets: GET http://localhost:${port}/<filename>`);
+  console.log(`  Assets directory: ${ASSETS_DIR}`);
 });
